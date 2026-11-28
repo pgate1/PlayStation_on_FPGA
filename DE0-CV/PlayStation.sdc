@@ -10,9 +10,9 @@ create_generated_clock -name clk_sdram_device -source [get_ports {CLOCK_50}] -mu
 derive_pll_clocks
 derive_clock_uncertainty
 
-set_false_path -from inclk50 -to clk_sdram_device
-set_false_path -from inclk50 -to clk_sdram_ctrl
-set_false_path -from clk_sdram_ctrl -to inclk50
+#set_false_path -from inclk50 -to clk_sdram_device
+#set_false_path -from inclk50 -to clk_sdram_ctrl
+#set_false_path -from clk_sdram_ctrl -to inclk50
 set_false_path -from clk_sdram_device
 #set_false_path -from clk_sdram_ctrl -to clk_core
 #set_false_path -from clk_core -to clk_sdram_ctrl
@@ -33,3 +33,10 @@ set_input_delay -clock clk_sdram_device -max 5.4ns -add_delay [get_ports {DRAM_D
 set_input_delay -clock clk_sdram_device -min 2.7ns -add_delay [get_ports {DRAM_DQ[*]}]
 set_output_delay -clock clk_sdram_device -max 1.5ns -add_delay [get_ports {DRAM_DQ[*]}]
 set_output_delay -clock clk_sdram_device -min -4.8ns -add_delay [get_ports {DRAM_DQ[*]}]
+
+# core (50) -> ctrl (100) : setup can use 2 cycles (100MHz has 2 cycles in one 50MHz cycle)
+set_multicycle_path 2 -from [get_clocks clk_core] -to [get_clocks clk_sdram_ctrl]
+set_multicycle_path -hold 1 -from [get_clocks clk_core] -to [get_clocks clk_sdram_ctrl]
+# ctrl (100) -> core (50) : fast -> slow, keep default but declare explicitly
+set_multicycle_path 1 -from [get_clocks clk_sdram_ctrl] -to [get_clocks clk_core]
+set_multicycle_path -hold 0 -from [get_clocks clk_sdram_ctrl] -to [get_clocks clk_core]

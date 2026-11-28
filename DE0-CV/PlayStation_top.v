@@ -65,6 +65,7 @@ wire [3:0] sdram_burst;
 wire sdram_read;
 wire [127:0] sdram_dout;
 wire sdram_ack_100;
+wire sdram_err;
 
 wire [15:0] sdram_Din;
 wire sdram_Din_En;
@@ -79,7 +80,7 @@ wire sd_cmd_out, sd_cmd_en;
 		.IN(reset), .OUT(g_reset)
 	);
 
-	core CU (
+	core core_inst (
 		.p_reset(g_reset),
 		.m_clock(clk_core),
 		.KEY(KEY), // in std_logic_vector(3 downto 0);
@@ -95,7 +96,7 @@ wire sd_cmd_out, sd_cmd_en;
 		.sdram_write(sdram_write),
 		.sdram_adrs(sdram_adrs), .sdram_din(sdram_din), .sdram_enable(sdram_enable), .sdram_burst(sdram_burst),
 		.sdram_read(sdram_read),
-		.sdram_dout(sdram_dout), .sdram_ack_100(sdram_ack_100),
+		.sdram_dout(sdram_dout), .sdram_ack_100(sdram_ack_100), .sdram_err(sdram_err),
 //--------------------- SD_Card Interface ------------------
 //		SD_CSn => SD_DAT3, SD_CLK => SD_CLK, -- SPI mode
 //		SD_CMD => SD_CMD,  SD_DAT => SD_DAT0 -- SPI mode
@@ -119,7 +120,7 @@ wire sd_cmd_out, sd_cmd_en;
 	);
 	assign DRAM_DQ = sdram_Din_En==1'b0 ? sdram_Din : 16'hzzzz;
 
-	sdram128_burstn_ctrl_100 sdram_ctrl_inst (
+	sdram128_burstnr_ctrl_100 sdram_ctrl_inst (
 		.p_reset(g_reset),
 		.m_clock(clk_100mhz),
 		.CSn(DRAM_CS_N),
@@ -141,7 +142,8 @@ wire sd_cmd_out, sd_cmd_en;
 		.dout(sdram_dout),
 		.manual_refresh(1'b0),
 		.refresh_go(1'b0),
-		.ack(sdram_ack_100)
+		.ack(sdram_ack_100),
+		.err(sdram_err)
 	);
 
 	assign GPIO_0 = 36'b0;
