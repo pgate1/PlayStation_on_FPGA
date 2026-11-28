@@ -98,14 +98,14 @@ circuit Cache_IR
 			case 2: din_line = din << 64;
 			case 3: din_line = din << 96;
 		}
-		ram0_write(index, (offset==0) || din_line<31:0>);
-		ram1_write(index, ((offset==0)|(offset==1)) || din_line<63:32>);
-		ram2_write(index, ((offset==0)|(offset==0)|(offset==2)) || din_line<95:64>);
+		ram0_write(index,  (offset==0) || din_line<31:0>);
+		ram1_write(index, ((offset==0) | (offset==1)) || din_line<63:32>);
+		ram2_write(index, ((offset==0) | (offset==1) | (offset==2)) || din_line<95:64>);
 		ram3_write(index, 0b1 || din_line<127:96>);
 	}
 
 	instruct clear par{
-		tag_write(index, 9#0b0);
+	//	tag_write(index, 9#0b0);
 		switch(offset){
 			case 0: ram0_write(index, 0b0 || 32#0b0);
 			case 1: ram1_write(index, 0b0 || 32#0b0);

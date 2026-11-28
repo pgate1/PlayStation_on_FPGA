@@ -76,8 +76,8 @@ dbg32 = dbg32_reg;
 			dma_count++;
 			goto st_write;
 		}
-		state st_write if(wram_ack){
-			if(madr<1:0>==3) wram_write(madr, dma_data[3]||dma_data[2]||dma_data[1]||dma_data[0]);
+		state st_write if(wram_ack & ^gpu_busy){
+			if(madr<1:0>==3) wram_write(madr, dma_data[3] || dma_data[2] || dma_data[1] || dma_data[0]);
 			madr++;
 			if(dma_count==dma_size) goto st_end;
 			else goto st_read;

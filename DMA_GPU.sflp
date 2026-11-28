@@ -3,23 +3,27 @@
 		by pgate1
 */
 
+//#define CHAIN1WORD // ok
+//#define CHAIN2WORD // ok
+#define CHAIN4WORD // ok
+
 circuit DMA_GPU
 {
 	input DmaMADR_2<32>, DmaBCR_2<32>;
 
-	output A<21>;
-	instrout wram_read(A);
-	input Din<32>;
+	output A<21>, Word<5>;
+	instrout wram_read(A, Word);
+	input Din<128>;
 
 	output Dout<32>;
 	instrout gpu_dma_write_req(Dout);
 	instrout gpu_dma_read_req();
 	instrout wram_write(A, Dout);
 
-	reg block_count<16>, block_size<16>;
-	reg dma_block<16>, dma_count<16>;
+	reg_wr block_count<16>, block_size<16>;
+	reg_wr dma_block<16>, dma_count<16>;
 
-	reg madr<21>, dma_data<32>;
+	reg madr<21>, dma_data<128>;
 
 	instrin Execute_mem2vram;
 	instrin wram_ack;
@@ -38,7 +42,7 @@ circuit DMA_GPU
 	instrin run33;
 	reg trans_count<16>;
 	reg_wr count_rst;
-	instrout interrupt;
+	instrout interrupt_out;
 	output int_waiting;
 
 instrself halt(h_code);
@@ -105,33 +109,73 @@ dbg = dbg_reg;
 			dma_block := 1;
 		}
 		state st_read if(wram_ack & ^gpu_busy){
-			wram_read(madr);
-			madr += 4;
+#ifdef CHAIN1WORD
+			wram_read(madr, 4);
+			madr += 4; // Byte
+#endif
+#ifdef CHAIN2WORD
+			wram_read(madr, 8);
+			madr += 8; // Byte
+#endif
+#ifdef CHAIN4WORD
+			wram_read(madr, 16);
+			madr += 16; // Byte
+#endif
 			dma_count++;
 			trans_count++;
-			goto st_readw;
+			goto st_read_wait;
 		}
-		state st_readw if(wram_ack & ^gpu_busy){
+		state st_read_wait if(wram_ack /*& ^gpu_busy*/){
 			dma_data := Din;
 			goto st_write;
 		}
 		state st_write if(^gpu_busy){
-			gpu_dma_write_req(dma_data);
+#ifdef CHAIN1WORD
+			gpu_dma_write_req(dma_data<31:0>);
+#endif
+#ifdef CHAIN2WORD
+			switch(dma_count<0>){
+				case 1: gpu_dma_write_req(dma_data<31:0>);
+				case 0: gpu_dma_write_req(dma_data<63:32>);
+			}
+#endif
+#ifdef CHAIN4WORD
+			switch(dma_count<1:0>){
+				case 1: gpu_dma_write_req(dma_data<31:0>);
+				case 2: gpu_dma_write_req(dma_data<63:32>);
+				case 3: gpu_dma_write_req(dma_data<95:64>);
+				case 0: gpu_dma_write_req(dma_data<127:96>);
+			}
+#endif
 			if(dma_count==block_size){
 				if(dma_block==block_count){
-					if(^run_chain.do) trans_count := trans_count >> 1;
+					if(^run_chain.do) trans_count >>= 1;
 					goto st_end;
 				}
 				else goto st_read;
 				dma_count := 0;
 				dma_block++;
 			}
-			else goto st_read;
+			else{
+#ifdef CHAIN1WORD
+				goto st_read;
+#endif
+#ifdef CHAIN2WORD
+				if(dma_count<0>==0b0) goto st_read;
+#endif
+#ifdef CHAIN4WORD
+				if(dma_count<1:0>==0b00) goto st_read;
+#endif
+#ifndef CHAIN1WORD
+				else{
+					dma_count++;
+					trans_count++;
+				}
+#endif
+			}
 		}
 		state st_end if(^gpu_busy){
-			if(^run_chain.do){
-				generate int_wait.do(0b1);
-			}
+			if(^run_chain.do) generate int_wait.do(0b1);
 			goto st_init;
 			finish;
 		}
@@ -145,15 +189,17 @@ dbg = dbg_reg;
 			goto st_read;
 		}
 		state st_read if(wram_ack & ^gpu_busy){
-			wram_read(next_addr<20:2> || 0b00);
-			block_addr := next_addr<20:0> + 4;
+			wram_read(next_addr<20:2> || 0b00, 4);
+		//	block_addr := next_addr<20:0> + 4;
+		//	if(next_addr<1:0>!=0) halt(0x42);
+			block_addr := (next_addr<20:2> || 0b00) + 4;
 			goto st_trans;
 		}
-		state st_trans if(wram_ack & ^gpu_busy){
+		state st_trans if(wram_ack /*& ^gpu_busy*/){
 			block_size := 0x00 || Din<31:24>;
 			block_count := 0x0001;
 			next_addr := Din<23:0>;
-			if(Din<31:24>!=0) generate run_mem2vram.do();
+			if(Din<31:24>!=0x00) generate run_mem2vram.do();
 			goto st_end;
 		}
 		state st_end if(^run_mem2vram.do){
@@ -191,7 +237,7 @@ dbg = dbg_reg;
 			goto st_write;
 		}
 		state st_write if(wram_ack & ^gpu_busy){
-			wram_write(madr, dma_data);
+			wram_write(madr, dma_data<31:0>);
 			madr += 4;
 			if(dma_count==block_size){
 				if(dma_block==block_count) goto st_end;
@@ -209,7 +255,7 @@ dbg = dbg_reg;
 	}
 
 	stage int_wait {
-		reg int_wait_count<16>;
+		reg_wr int_wait_count<16>;
 		first_state st1;
 		state st1 par{
 			int_wait_count := trans_count;
@@ -219,7 +265,7 @@ dbg = dbg_reg;
 		state st2 if(run33){
 			int_wait_count--;
 			if(int_wait_count==0){
-				interrupt();
+				interrupt_out();
 				goto st1;
 				finish;
 			}

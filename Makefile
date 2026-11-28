@@ -32,6 +32,8 @@ sfl2vl:
 #	verilator --cc PlayStation_core.v --compiler msvc --public --l2-name v
 #	verilator --cc CDROM_controller.v --compiler msvc --public --l2-name v
 #	verilator --cc PAD_controller.v --compiler msvc --public --l2-name v
+#	verilator --cc DMA_GPU.v --compiler msvc --public --l2-name v
+	verilator --cc DMA_OTC.v --compiler msvc --public --l2-name v
 
 	verilator --lint-only PlayStation_core.v --quiet-stats -y demo
 #	verilator --lint-only core.v -y demo -y ../../hdl -y ../../DE2-115

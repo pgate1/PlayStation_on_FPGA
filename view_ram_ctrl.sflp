@@ -17,6 +17,7 @@ circuit view_ram_ctrl
 	reg_ws reset;
 
 	ram_320x240x15_dp ram0, ram1;
+	reg_wr wadrs_x<9>, wadrs_y<8>;
 	reg_wr radrs_x<9>, radrs_y<9>, bank;
 	sel col<15>;
 
@@ -58,10 +59,10 @@ circuit view_ram_ctrl
 	}
 
 	// insert reg
-	reg_wr write_adrs<17>, write_data<15>, fill_view_on_reg, write_req;
+	reg_wr write_data<15>, fill_view_on_reg, write_req;
 	instruct write if(^clear_stg.do){
-		// y * 320 + x
-		write_adrs := ((9#0b0||in_y)<<8) + ((9#0b0||in_y)<<6) + (8#0b0||in_x);
+		wadrs_y := in_y;
+		wadrs_x := in_x;
 		write_data := in_R || in_G || in_B;
 		fill_view_on_reg := fill_view_on;
 		write_req := 0b1;
@@ -69,7 +70,9 @@ circuit view_ram_ctrl
 
 	if(write_req){
 		if(^write) write_req := 0b0;
-
+		// y * 320 + x
+		sel write_adrs<17>;
+		write_adrs = ((9#0b0 || wadrs_y) << 8) + ((9#0b0 || wadrs_y) << 6) + (8#0b0 || wadrs_x);
 //bank     0  1
 //not   0  0  1
 // disp 1  1  0
@@ -84,9 +87,9 @@ circuit view_ram_ctrl
 	}
 
 	instruct read if(^clear_stg.do){
-		sel radrs<17>;
 		// y * 320 + x
-		radrs = ((9#0b0||radrs_y<8:1>)<<8) + ((9#0b0||radrs_y<8:1>)<<6) + (8#0b0||radrs_x);
+		sel radrs<17>;
+		radrs = ((9#0b0 || radrs_y<8:1>) << 8) + ((9#0b0 || radrs_y<8:1>) << 6) + (8#0b0 || radrs_x);
 		if(^bank) ram0.read(radrs);
 		else      ram1.read(radrs);
 		if(radrs_x==319){

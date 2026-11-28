@@ -148,9 +148,9 @@ circuit Cache_Texture
 				case 2: din_line = vram_dout << 32;
 				case 3: din_line = vram_dout << 48;
 			}
-			ram0_write(index, (offset==0) || din_line<15:0>);
-			ram1_write(index, ((offset==0)|(offset==1)) || din_line<31:16>);
-			ram2_write(index, ((offset==0)|(offset==0)|(offset==2)) || din_line<47:32>);
+			ram0_write(index,  (offset==0) || din_line<15:0>);
+			ram1_write(index, ((offset==0) | (offset==1)) || din_line<31:16>);
+			ram2_write(index, ((offset==0) | (offset==1) | (offset==2)) || din_line<47:32>);
 			ram3_write(index, 0b1 || din_line<63:48>);
 			in_hit();
 			goto st1;

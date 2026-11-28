@@ -39,7 +39,7 @@ circuit PlayStation_core
 	instrin bios_ack;
 
 	instrout WRAM_WRITE(A, Dout, Word);
-	output Dout<32>;
+	output Dout<128>;
 	output Word<5>; // 1Å`16 Byte
 
 	instrin exe_set(header_adrs, header_data);
@@ -277,24 +277,24 @@ if(spu.halt_code!=0) dbg_reg := spu.dbg;
 
 	dma_GPU.DmaMADR_2 = DmaMADR_2;
 	dma_GPU.DmaBCR_2 = DmaBCR_2;
-	instruct dma_GPU.wram_read WRAM_READ(dma_GPU.A, 4);
-	if(wram_ack & (gpu.halt_code==0)) dma_GPU.wram_ack();
+	instruct dma_GPU.wram_read WRAM_READ(dma_GPU.A, dma_GPU.Word);
 	if(gpu.read_ack){
-		dma_GPU.gpu_vram_ack();
-		dma_GPU.Din = gpu.dout;
+		dma_GPU.Din = 96#0b0 || gpu.dout;
 	}
 	else{
-		dma_GPU.Din = Din<31:0>;
+		dma_GPU.Din = Din; // 128bit;
 	}
+	if(wram_ack /*& (gpu.halt_code==0)*/) dma_GPU.wram_ack();
+	if(gpu.read_ack) dma_GPU.gpu_vram_ack();
 	instruct dma_GPU.gpu_dma_write_req if(gpu.halt_code==0x00) gpu.WriteData(dma_GPU.Dout);
 	dma_GPU.gpu_busy = gpu.busy | (gpu.halt_code!=0);
 //	dma_GPU.gpu_drawing = gpu.drawing;
 	instruct dma_GPU.gpu_dma_read_req gpu.ReadData();
 	gpu.busy_recieve_dmablock = dma_GPU.running;
 	instruct dma_GPU.wram_write par{
-		WRAM_WRITE(dma_GPU.A, dma_GPU.Dout, 4);
+		WRAM_WRITE(dma_GPU.A, 96#0b0 || dma_GPU.Dout, 4);
 	}
-	instruct dma_GPU.interrupt par{
+	instruct dma_GPU.interrupt_out par{
 		// gpuInterrupt()
 		DmaCHCR_2 &= ^0x01000000;
 		if(DmaDICR<18>){
@@ -303,7 +303,7 @@ if(spu.halt_code!=0) dbg_reg := spu.dbg;
 		}
 	}
 //dma_GPU.dbg_in = dbg_in;
-//dbg = dma_GPU.dbg;
+if(dma_GPU.halt_code!=0){ dbg_reg := dma_GPU.dbg; /*dbg2 = dma_GPU.dbg2;*/ }
 dma_running = dma_GPU.running;
 
 	dma_CDR.DmaMADR_3 = DmaMADR_3;
@@ -313,7 +313,7 @@ dma_running = dma_GPU.running;
 	dma_CDR.dma_read_data = cdr.dma_read_Dout;
 	if(wram_ack) dma_CDR.wram_ack();
 	instruct dma_CDR.wram_write par{
-		WRAM_WRITE(dma_CDR.A, dma_CDR.Dout, 4);
+		WRAM_WRITE(dma_CDR.A, 96#0b0 || dma_CDR.Dout, 4);
 	}
 	instruct dma_CDR.interrupt par{
 		// cdrDmaInterrupt()
@@ -345,10 +345,10 @@ dma_running = dma_GPU.running;
 	dma_OTC.DmaMADR_6 = DmaMADR_6;
 	dma_OTC.DmaBCR_6 = DmaBCR_6;
 	instruct dma_OTC.wram_write par{
-		WRAM_WRITE(dma_OTC.A, dma_OTC.D, 4);
+		WRAM_WRITE(dma_OTC.A, dma_OTC.Dout, dma_OTC.Word);
 	}
 	instruct wram_ack dma_OTC.wram_ack();
-	instruct dma_OTC.interrupt par{
+	instruct dma_OTC.interrupt_out par{
 		DmaCHCR_6 &= ^0x01000000;
 		if(DmaDICR<22>){
 			DmaDICR |= 0x40000000;
@@ -390,7 +390,7 @@ dbg_cdr = cdr.dbg_irq;
 	mdec.DmaBCR_1 = DmaBCR_1;
 	instruct mdec.wram_read WRAM_READ(mdec.wram_adrs, 2);
 	mdec.wram_dout = Din<15:0>;
-	instruct mdec.wram_write WRAM_WRITE(mdec.wram_adrs, 0x00 || mdec.wram_din, 0b000 || mdec.wram_word);
+	instruct mdec.wram_write WRAM_WRITE(mdec.wram_adrs, 104#0b0 || mdec.wram_din, 0b000 || mdec.wram_word);
 	instruct wram_ack mdec.wram_ack();
 	instruct mdec.mdec0_interrupt par{
 		DmaCHCR_0 &= ^0x01000000;
@@ -824,7 +824,7 @@ dbg_gpu = gpu.dbg_gpu;
 					//	ir_cache.write(cpu_A<20:0>, cpu_Dout);
 					}
 					else{
-						WRAM_WRITE(cpu_A<20:0>, cpu_Dout, 0b00 || cpu_Word);
+						WRAM_WRITE(cpu_A<20:0>, 96#0b0 || cpu_Dout, 0b00 || cpu_Word);
 						generate write_wram_wait.do();
 					//	ir_cache.clear(cpu_A<20:0>); // Ç¢Ç∏ÇÍÇ‡ïsóv
 					//	if((^sw_cache_off) & ((cpu_A<31:24>==0x00) | (cpu_A<31:24>==0x80))){

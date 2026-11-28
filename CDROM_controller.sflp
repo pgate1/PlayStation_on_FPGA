@@ -629,7 +629,7 @@ if(Irq_==0x0109) count++;
 					Stat := 2;//Complete;
 				}
 				Irq_==9 : par{ // CdlPause:
-					AddIrqQueue(0x0109 /*CdlPause*/, 0x014AC00 >> 4);
+					AddIrqQueue(0x0109 /*CdlPause*/, 0x014AC00 >> 6);
 					Ctrl |= 0x80;
 				}
 				Irq_==0x0109 : par{ // 265
@@ -640,7 +640,7 @@ if(Irq_==0x0109) count++;
 					Stat := 2;//Complete;
 				}
 				Irq_==10 : par{ //CdlInit:
-					AddIrqQueue(0x010A /*CdlInit*/, 0x0295800 >> 4);
+					AddIrqQueue(0x010A /*CdlInit*/, 0x0295800 >> 6);
 					no_busy_error := 0b1;
 					start_rotating := 0b1;
 				}
@@ -801,7 +801,7 @@ if(Irq_==0x0109) count++;
 					Stat := 2; //Complete;
 				}
 				Irq_==30 : par{ // 0x1E CdlReadToc:
-					AddIrqQueue(0x011E /*30+0x100*/, 0x1361400 >> 4);
+					AddIrqQueue(0x011E /*30+0x100*/, 0x1361400 >> 6);
 					no_busy_error := 0b1;
 					start_rotating := 0b1;
 				}
@@ -833,7 +833,7 @@ dbg_reg := 0x0000 || Irq_;
 
 		// CDDA read ?
 		state st_CdPlay if(^FindCurTrack.do){
-			generate ReadTrack.do();
+		//	generate ReadTrack.do(); // CDDA–³Œø‰»test
 			goto st_CdPlay2;
 		}
 		state st_CdPlay2 if(^ReadTrack.do){

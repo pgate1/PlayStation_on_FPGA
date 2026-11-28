@@ -3,12 +3,17 @@
 		by pgate1
 */
 
+//#define WRITE1WORD // ok
+#define WRITE2WORD // ok
+//#define WRITE3WORD // ?
+//#define WRITE4WORD // NG?
+
 circuit DMA_OTC
 {
 	input DmaMADR_6<32>, DmaBCR_6<32>;
 
-	output A<21>, D<32>;
-	instrout wram_write(A, D);
+	output A<21>, Dout<128>, Word<5>;
+	instrout wram_write(A, Dout, Word);
 
 	instrin Execute;
 	instrin wram_ack;
@@ -17,7 +22,7 @@ circuit DMA_OTC
 	instrin run33;
 	sel int_wait_max<16>;
 	reg_wr count_rst;
-	instrout interrupt;
+	instrout interrupt_out;
 	output int_waiting;
 
 	instrself halt(h_code);
@@ -50,22 +55,111 @@ output dbg<32>;
 	int_waiting = int_wait.do;
 
 	stage run_dma {
-		reg bcr<16>, madr<21>;
+		reg_wr bcr<16>, madr<21>;
 		first_state st1;
-		state st1 par{
+		state st1 if(^gpu_busy){
 			madr := DmaMADR_6<20:2> || 0b00;
 			bcr := DmaBCR_6<15:0>;
-			if(DmaBCR_6==0) goto st3;
-			else goto st2;
+			// 0==0x10000
+			goto st2;
 		}
 		state st2 if(wram_ack){
-			wram_write(madr, 0x00||((0b000||madr)-4));
+#ifdef WRITE1WORD
+			wram_write(madr, 96#0b0 || 11#0b0 || (madr - 4)<20:0>, 4);
 			madr -= 4;
 			bcr--;
 			if(bcr==1) goto st3;
+#endif
+#ifdef WRITE2WORD
+			any{
+				bcr==1 : par{
+					madr -= 4;
+					goto st3;
+				}
+				else : par{ // bcr >= 2
+					wram_write(madr - 4,
+						32#0b0 ||
+						32#0b0 ||
+						11#0b0 || (madr - 4)<20:0> ||
+						11#0b0 || (madr - 8)<20:0>,
+					8);
+					madr -= 8;
+					bcr -= 2;
+					if(bcr==2) goto st3;
+				}
+			}
+#endif
+#ifdef WRITE3WORD
+			any{
+				bcr==1 : par{
+					madr -= 4;
+					goto st3;
+				}
+				bcr==2 : par{
+					wram_write(madr - 4,
+						32#0b0 ||
+						32#0b0 ||
+						11#0b0 || (madr - 4)<20:0> ||
+						32#0b0,
+					8);
+					madr -= 8;
+					goto st3;
+				}
+				else : par{ // bcr >= 3
+					wram_write(madr - 8,
+						32#0b0 ||
+						11#0b0 || (madr - 4)<20:0> ||
+						11#0b0 || (madr - 8)<20:0> ||
+						11#0b0 || (madr - 12)<20:0>,
+					12);
+					madr -= 12;
+					bcr -= 3;
+					if(bcr==3) goto st3;
+				}
+			}
+#endif
+#ifdef WRITE4WORD
+			any{
+				bcr==1 : par{
+					madr -= 4;
+					goto st3;
+				}
+				bcr==2 : par{
+					wram_write(madr - 4,
+						32#0b0 ||
+						32#0b0 ||
+						11#0b0 || (madr - 4)<20:0> ||
+						32#0b0,
+					8);
+					madr -= 8;
+					goto st3;
+				}
+				bcr==3 : par{
+					wram_write(madr - 8,
+						32#0b0 ||
+						11#0b0 || (madr -  4)<20:0> ||
+						11#0b0 || (madr -  8)<20:0> ||
+						32#0b0,
+					12);
+					madr -= 12;
+					goto st3;
+				}
+				else : par{ // bcr >= 4
+					wram_write(madr - 12,
+						11#0b0 || (madr -  4)<20:0> ||
+						11#0b0 || (madr -  8)<20:0> ||
+						11#0b0 || (madr - 12)<20:0> ||
+						11#0b0 || (madr - 16)<20:0>,
+					16);
+					madr -= 16;
+					bcr -= 4;
+					if(bcr==4) goto st3;
+				}
+			}
+#endif
 		}
 		state st3 if(wram_ack){
-			wram_write(madr+4, 0x00FFFFFF);
+			wram_write(madr + 4, 96#0b0 || 0x00FFFFFF, 4);
 			goto st4;
 		}
 		state st4 if(wram_ack){
@@ -76,7 +170,7 @@ output dbg<32>;
 	}
 
 	stage int_wait {
-		reg int_wait_count<16>;
+		reg_wr int_wait_count<16>;
 		first_state st1;
 		state st1 par{
 			int_wait_count := int_wait_max;
@@ -86,7 +180,7 @@ output dbg<32>;
 		state st2 if(run33){
 			int_wait_count--;
 			if(int_wait_count==0){
-				interrupt();
+				interrupt_out();
 				goto st1;
 				finish;
 			}
