@@ -31,13 +31,13 @@ circuit core
 	output VGA_R<8>, VGA_G<8>, VGA_B<8>;
 //----------------------------------------------------------
 	output set_sdram; reg_wr set_sdram_reg;
-//	output set_bram; reg_wr set_bram_reg;
+	output set_bram; reg_wr set_bram_reg;
 	output set_sram; reg_wr set_sram_reg;
 	output target_id<16>; reg_wr target_id_reg<16>;
 	output target_slotoffset<32>; reg_wr target_slotoffset_reg<32>;
 	output target_bridgeaddr<32>; reg_wr target_bridgeaddr_reg<32>;
 	output target_length<32>; reg_wr target_length_reg<32>;
-//	input bram_word_wr, bram_wdata<32>;
+	input bram_word_wr, bram_wdata<32>;
 	input sram_word_wr, sram_wdata<32>;
 	input target_dataslot_read, ram_reloading;
 //----------------------------------------------------------
@@ -56,7 +56,7 @@ circuit core
 	vjtag_uart vjtag;
 
 	reg_wr count_1sec<26>, pass_1sec;
-	reg fps<8>, fps_count<8>;
+	reg_wr fps<8>, fps_count<8>;
 
 	instrself halt(halt_sel);
 	sel halt_sel<8>;
@@ -112,7 +112,7 @@ circuit core
 	sdram_ack := sdram_ack_100;
 
 	set_sdram = set_sdram_reg;
-//	set_bram = set_bram_reg;
+	set_bram = set_bram_reg;
 	set_sram = set_sram_reg;
 	target_id = target_id_reg;
 	target_slotoffset = target_slotoffset_reg;
@@ -200,7 +200,7 @@ circuit core
 			fps_count++;
 		}
 	}
-//	instruct psx.fill_view_on view_ram.fill_view_on(); // 20230402 コメントアウト
+//	instruct psx.fill_view_on view_ram.fill_view_on();
 //	instruct psx.draw_notdisp_side view_ram.draw_notdisp_side();
 
 	if(exe_read_ok & psx_run_ok & (halt_code==0x00) & (^psx.stop)){
@@ -245,12 +245,14 @@ SDRAM 64MB 16bit 32MWord<25>
 */
 	reg_wr psx_Word<5>, psx_A<21>;
 
+// read 1Byte Word=1 burst=1 A<20:1>
+
 	instruct psx.WRAM_READ par{
 		any{
 			(psx.Word==1) | (psx.Word==2) : par{
 				sdram_read(0b00000 || psx.A<20:1>, 1);
 			}
-			else : par{// byte 16,12,8,4 -> burst 8,6,4,2
+			else : par{ // Byte 16,12,8,4 -> Burst 8,6,4,2
 				sdram_read(0b00000 || psx.A<20:2> || 0b0, psx.Word<4:1>);
 			}
 		}
@@ -271,13 +273,31 @@ SDRAM 64MB 16bit 32MWord<25>
 	instruct psx.WRAM_WRITE par{
 		any{
 			psx.Word==1 : any{ // psx.Dout<7:0>
-				psx.A<0>==0b0 : sdram_write(0b00000 || psx.A<20:1>,  128#psx.Dout      , 0x0001, 1);
-				psx.A<0>==0b1 : sdram_write(0b00000 || psx.A<20:1>, (128#psx.Dout) << 8, 0x0002, 1);
+				psx.A<0>==0b0 : sdram_write(0b00000 || psx.A<20:1>, psx.Dout     , 0x0001, 1);
+				psx.A<0>==0b1 : sdram_write(0b00000 || psx.A<20:1>, psx.Dout << 8, 0x0002, 1);
 			}
 			psx.Word==2 : par{ // psx.Dout<15:0>
-				sdram_write(0b00000 || psx.A<20:1>, 128#psx.Dout, 0x0003, 1);
+				sdram_write(0b00000 || psx.A<20:1>, psx.Dout, 0x0003, 1);
 			}
-			else/*psx.Word==4*/ : sdram_write(0b00000 || psx.A<20:2> || 0b0, 128#psx.Dout, 0x000F, 2);
+		//	psx.Word==3 : any{ // psx.Dout<23:0> for MDEC
+		//		psx.A<0>==0b0 : sdram_write(0b00000 || psx.A<20:1>, psx.Dout     , 0x0007, 2);
+		//		psx.A<0>==0b1 : sdram_write(0b00000 || psx.A<20:1>, psx.Dout << 8, 0x000E, 2);
+		//	}
+			psx.Word==4 : par{
+				sdram_write(0b00000 || psx.A<20:2> || 0b0, psx.Dout, 0x000F, 2);
+			}
+		//	psx.Word==6 : par{
+		//		sdram_write(0b00000 || psx.A<20:2> || 0b0, psx.Dout, 0x003F, 3);
+		//	}
+			psx.Word==8 : par{
+				sdram_write(0b00000 || psx.A<20:2> || 0b0, psx.Dout, 0x00FF, 4);
+			}
+			psx.Word==12 : par{
+				sdram_write(0b00000 || psx.A<20:2> || 0b0, psx.Dout, 0x0FFF, 6);
+			}
+			psx.Word==16 : par{
+				sdram_write(0b00000 || psx.A<20:2> || 0b0, psx.Dout, 0xFFFF, 8);
+			}
 		}
 	}
 
@@ -287,8 +307,8 @@ SDRAM 64MB 16bit 32MWord<25>
 			(psx.Word==1) | (psx.Word==2) : par{
 				sdram_read(0b0100000 || psx.A<18:1>, 1);
 			}
-			else : par{// byte 4 -> burst 2
-				sdram_read(0b0100000 || psx.A<18:2> || 0b0, 2);//psx.Word<4:1>);
+			else : par{// Byte 4 -> Burst 2
+				sdram_read(0b0100000 || psx.A<18:2> || 0b0, 2);
 			}
 		}
 		psx_Word := psx.Word;
@@ -298,6 +318,8 @@ SDRAM 64MB 16bit 32MWord<25>
 
 	reg_wr gpu_read_wait_ack, gpu_write_wait_ack;
 	reg_wr spu_wait_ack;
+
+	reg_wr vram_write_adrs<19>, vram_write_data_buf<16>, vram_write_data_buf_valid;
 
 	alt{
 		gpu_read_wait_ack | gpu_write_wait_ack | 
@@ -309,7 +331,7 @@ SDRAM 64MB 16bit 32MWord<25>
 		}
 
 		psx.vram_write_req : par{
-			sdram_write(0b000010 || psx.vram_adrs, 128#psx.vram_write_data, 0x0003, 1);
+			sdram_write(0b000010 || psx.vram_adrs, 112#0b0 || psx.vram_write_data, 0x0003, 1);
 			gpu_write_wait_ack := 0b1;
 		}
 
@@ -481,12 +503,29 @@ halt(0x96);
 			else{
 				if(psx.file_adrs<11:1>!=sram_adrs){
 					sram.read(0b000000 || psx.file_adrs<11:1>);
-					sram_adrs := psx.file_adrs<11:1>;
 				}
+				sram_adrs := psx.file_adrs<11:1>;
 				goto st_data;
 			}
 		}
-
+/*
+		reg_ws file_adrs<17>, sram_adrs<12>;
+		first_state st_read;
+		state st_read if(psx.file_read_req & ^apf2sram.do & sram.ack){
+			// 783216000 Byte = 0x2EAEED80 -> 0x40000000 30bit
+			if(psx.file_adrs<29:13>!=file_adrs){
+				generate apf2sram.do(0x0040, 0b00 || psx.file_adrs<29:13> || 13#0b0, 8192);
+				file_adrs := psx.file_adrs<29:13>;
+			}
+			else{
+				if(psx.file_adrs<12:1>!=sram_adrs){
+					sram.read(0b00000 || psx.file_adrs<12:1>);
+				}
+				sram_adrs := psx.file_adrs<12:1>;
+				goto st_data;
+			}
+		}
+*/
 		state st_data if(sram.ack){
 			switch(psx.file_adrs<0>){
 				case 0: psx.file_data = sram.dout<7:0>;
