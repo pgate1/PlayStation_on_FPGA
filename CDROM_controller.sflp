@@ -758,48 +758,6 @@ if(Irq_==0x0109) count++;
 				Irq_==26 : par{// CdlID
 					AddIrqQueue(0x011A/*CdlID*/, 0x0005000);
 				}
-				Irq_==0x011A : par{ //CdlID
-					// 0x00 : PSロゴ→CDイメージ読み込み
-					// 0x40 : PSロゴ(サウンドプレイヤーに割り当て)
-					// 0x80 : PlayStation規格のディスクではありません
-					// 0xC0 : ディスクが入っていない状態でホーム画面
-					sel disc_res<8>;
-					disc_res = sw_cdrom_ctrl || 0b000000;
-
-					SetResultSize(8);
-					Result[0] := StatP | (0x0||disc_res<7>||0b000);
-				//	Result[1] = 0;
-					Result[2] := 0x00;
-					Result[3] := 0x00;
-
-					// 0x10 - audio | 0x40 - disk missing | 0x80 - unlicensed
-					/*
-					if(CDR_getStatus(&stat)==-1 || stat.Type==0 || stat.Type==0xFF){
-						Result[1] = 0xC0;
-					}
-					else{
-						if(stat.Type==2) Result[1] |= 0x10;
-						if(CdromId[0]=='\0') Result[1] |= 0x80;
-					}
-					*/
-					Result[1] := disc_res;
-
-					reg_wr set_copyright<2>;
-					sel str<32>;
-					if(set_copyright==2){
-						str = "FPGA";
-						set_copyright++;
-					}
-					else{
-						str = "SCEI";
-						if(set_copyright!=3) set_copyright++;
-					}
-					Result[4] := str<31:24>;
-					Result[5] := str<23:16>;
-					Result[6] := str<15:8>;
-					Result[7] := str<7:0>;
-					Stat := 2; //Complete;
-				}
 				Irq_==30 : par{ // 0x1E CdlReadToc:
 					AddIrqQueue(0x011E /*30+0x100*/, 0x1361400 >> 6);
 					no_busy_error := 0b1;
