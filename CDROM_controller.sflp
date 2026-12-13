@@ -454,8 +454,6 @@ dbg32 = dbg32_reg;
 	if(file_read_req_reg & ^file_ack) file_read_req();
 	if(file_ack) file_read_req_reg := 0b0;
 
-// >>1 ok
-// >>4,3,2NG
 	stage interrupt_wait {
 		reg int_wait_count<28>;
 		first_state st1;
@@ -475,8 +473,6 @@ dbg32 = dbg32_reg;
 		}
 	}
 
-// >>1,2 ok •‘ “`NG
-// >>3,4 NG
 	stage play_interrupt_wait {
 		reg play_int_wait_count<28>;
 		first_state st1;
@@ -554,12 +550,6 @@ dbg32 = dbg32_reg;
 			goto st3;
 		}
 		state st3 par{
-reg_wr count<8>;
-//if((count==dbg_in) & (dbg_irq_reg!=0)) 
-//dbg_irq_reg := 0b0||cdrom_adrs<13:11> || 0x0 || count || Irq_;
-dbg_irq_reg := 0x00 || count || Irq_;
-//else count++;
-if(Irq_==0x0109) count++;
 			any{
 				Irq_==0 : ; // for debug
 				Irq_==1 : par{ // CdlNop
