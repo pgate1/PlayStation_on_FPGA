@@ -120,7 +120,7 @@ wire sd_cmd_out, sd_cmd_en;
 	);
 	assign DRAM_DQ = sdram_Din_En==1'b0 ? sdram_Din : 16'hzzzz;
 
-	sdram128_burstnr_ctrl_100 sdram_ctrl_inst (
+	sdram128_burstnrs_ctrl_100 sdram_ctrl_inst (
 		.p_reset(g_reset),
 		.m_clock(clk_100mhz),
 		.CSn(DRAM_CS_N),
