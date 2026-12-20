@@ -3,10 +3,10 @@
 		by pgate1
 */
 
-//#define WRITE1WORD // ok
-#define WRITE2WORD // ok
-//#define WRITE3WORD // ?
-//#define WRITE4WORD // NG?
+//#define WRITE1WORD
+//#define WRITE2WORD
+//#define WRITE3WORD
+#define WRITE4WORD
 
 circuit DMA_OTC
 {

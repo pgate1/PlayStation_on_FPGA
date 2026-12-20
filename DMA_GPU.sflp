@@ -3,9 +3,9 @@
 		by pgate1
 */
 
-//#define CHAIN1WORD // ok
-//#define CHAIN2WORD // ok
-#define CHAIN4WORD // ok
+//#define CHAIN1WORD
+//#define CHAIN2WORD
+#define CHAIN4WORD
 
 circuit DMA_GPU
 {
